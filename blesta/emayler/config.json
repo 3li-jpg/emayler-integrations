@@ -1,0 +1,19 @@
+{
+  "version": "1.0.0",
+  "name": "Emayler",
+  "description": "Provisions Emayler custom domain email mailboxes from Blesta services.",
+  "authors": [
+    {
+      "name": "Emayler",
+      "url": "https://emayler.com"
+    }
+  ],
+  "service": {
+    "name_key": "emayler_domain"
+  },
+  "module": {
+    "row": "API Connection",
+    "rows": "API Connections",
+    "row_key": "api_base_url"
+  }
+}
