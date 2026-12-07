@@ -32,7 +32,7 @@ function emayler_mail_default_api_base_url() {
 }
 
 function emayler_mail_default_domain() {
-    $host = parse_url(site_url(), PHP_URL_HOST);
+    $host = wp_parse_url(site_url(), PHP_URL_HOST);
     if (is_string($host) && $host !== '') {
         return strtolower($host);
     }
@@ -63,7 +63,7 @@ function emayler_mail_sanitize_api_base_url($value) {
     if ($url === '') {
         return emayler_mail_default_api_base_url();
     }
-    $scheme = parse_url($url, PHP_URL_SCHEME);
+    $scheme = wp_parse_url($url, PHP_URL_SCHEME);
     if (!is_string($scheme) || $scheme === '') {
         $url = esc_url_raw('https://' . $url);
     }
@@ -86,7 +86,7 @@ function emayler_mail_is_valid_domain($value) {
 function emayler_mail_sanitize_domain($value) {
     $value = is_string($value) ? strtolower(trim($value)) : '';
     if ($value !== '' && strpos($value, '://') !== false) {
-        $host = parse_url($value, PHP_URL_HOST);
+        $host = wp_parse_url($value, PHP_URL_HOST);
         if (is_string($host) && $host !== '') {
             $value = strtolower($host);
         }
@@ -232,6 +232,7 @@ function emayler_mail_api_request($method, $path, $body = null, $idempotency_key
             'status' => 0,
             'data' => null,
             'error' => sprintf(
+                /* translators: %1$s: HTTP method, %2$s: API request path, %3$s: error message. */
                 __('Request to the Emayler API failed (%1$s %2$s): %3$s', 'emayler-mail'),
                 $method,
                 $path,
@@ -258,11 +259,14 @@ function emayler_mail_api_request($method, $path, $body = null, $idempotency_key
             }
         }
         if ($detail === '') {
+            /* translators: %1$s: API request path, %2$d: HTTP status code. */
             $detail = sprintf(__('The Emayler API returned HTTP %2$d for %1$s and sent no problem detail.', 'emayler-mail'), $path, $status);
         }
         if ($code !== '') {
+            /* translators: %1$s: error code, %2$d: HTTP status code. */
             $detail .= ' (' . sprintf(__('code: %1$s, HTTP %2$d', 'emayler-mail'), $code, $status) . ')';
         } else {
+            /* translators: %d: HTTP status code. */
             $detail .= ' (' . sprintf(__('HTTP %d', 'emayler-mail'), $status) . ')';
         }
         return array('ok' => false, 'status' => $status, 'data' => $data, 'error' => $detail);
@@ -384,12 +388,14 @@ function emayler_mail_connect_handler() {
                     }
                     update_option('emayler_mail_domain_id', $existing_id);
                     update_option('emayler_mail_domain_id_for', $domain);
+                    /* translators: %s: domain name. */
                     emayler_mail_set_notice('success', sprintf(__('Domain %s is already connected in Emayler. The existing domain was found and its DNS records are shown below.', 'emayler-mail'), $domain));
                     wp_safe_redirect($redirect);
                     exit;
                 }
             }
         }
+        /* translators: %1$s: domain name, %2$s: error message. */
         emayler_mail_set_notice('error', sprintf(__('Connecting %1$s failed: %2$s', 'emayler-mail'), $domain, $response['error']));
         wp_safe_redirect($redirect);
         exit;
@@ -401,6 +407,7 @@ function emayler_mail_connect_handler() {
         update_option('emayler_mail_domain_id_for', $domain);
     }
 
+    /* translators: %s: domain name. */
     emayler_mail_set_notice('success', sprintf(__('Domain %s is connected in Emayler. Publish the DNS records below at your DNS provider to finish setup.', 'emayler-mail'), $domain));
     wp_safe_redirect($redirect);
     exit;
@@ -427,6 +434,7 @@ function emayler_mail_create_mailbox_handler() {
         exit;
     }
     if (!preg_match('/^[a-z0-9][a-z0-9._%+\-]*$/', $local_part)) {
+        /* translators: %s: the local part entered by the user, the part before the @ sign. */
         emayler_mail_set_notice('error', sprintf(__('"%s" is not a valid local part. Use lowercase letters, numbers, dots, underscores, plus signs, or hyphens, and start with a letter or number.', 'emayler-mail'), $local_part));
         wp_safe_redirect($redirect);
         exit;
@@ -434,11 +442,13 @@ function emayler_mail_create_mailbox_handler() {
 
     $resolution = emayler_mail_resolve_domain_id($domain);
     if ($resolution['error'] !== '') {
+        /* translators: %s: error message. */
         emayler_mail_set_notice('error', sprintf(__('Could not confirm the connected domain in Emayler: %s', 'emayler-mail'), $resolution['error']));
         wp_safe_redirect($redirect);
         exit;
     }
     if ($resolution['id'] === '') {
+        /* translators: %s: domain name. */
         emayler_mail_set_notice('error', sprintf(__('Domain %s is not connected in Emayler yet. Use Connect domain on this page first, then create the mailbox.', 'emayler-mail'), $domain));
         wp_safe_redirect($redirect);
         exit;
@@ -457,6 +467,7 @@ function emayler_mail_create_mailbox_handler() {
     );
 
     if (!$created['ok']) {
+        /* translators: %1$s: mailbox address, %2$s: error message. */
         emayler_mail_set_notice('error', sprintf(__('Creating mailbox %1$s failed: %2$s', 'emayler-mail'), $address, $created['error']));
         wp_safe_redirect($redirect);
         exit;
@@ -467,6 +478,7 @@ function emayler_mail_create_mailbox_handler() {
     $created_address = isset($created_data['address']) && is_string($created_data['address']) && $created_data['address'] !== '' ? $created_data['address'] : $address;
 
     if ($mailbox_id === '') {
+        /* translators: %s: mailbox address. */
         emayler_mail_set_notice('error', sprintf(__('Mailbox %s was created, but the Emayler API response did not include a mailbox ID, so no password was set. Set a password for this mailbox from the Emayler dashboard.', 'emayler-mail'), $created_address));
         wp_safe_redirect($redirect);
         exit;
@@ -475,6 +487,7 @@ function emayler_mail_create_mailbox_handler() {
     $password_response = emayler_mail_api_request('POST', '/v1/mailboxes/' . rawurlencode($mailbox_id) . '/password', array('generate' => true));
 
     if (!$password_response['ok']) {
+        /* translators: %1$s: mailbox address, %2$s: error message. */
         emayler_mail_set_notice('error', sprintf(__('Mailbox %1$s was created, but setting its password failed: %2$s Set a password for this mailbox from the Emayler dashboard instead of creating the mailbox again.', 'emayler-mail'), $created_address, $password_response['error']));
         wp_safe_redirect($redirect);
         exit;
@@ -484,6 +497,7 @@ function emayler_mail_create_mailbox_handler() {
     $generated_password = isset($password_data['password']) && is_string($password_data['password']) ? $password_data['password'] : '';
 
     if ($generated_password === '') {
+        /* translators: %s: mailbox address. */
         emayler_mail_set_notice('error', sprintf(__('Mailbox %s was created, but the Emayler API did not return a generated password. Set a password for this mailbox from the Emayler dashboard.', 'emayler-mail'), $created_address));
         wp_safe_redirect($redirect);
         exit;
@@ -554,14 +568,18 @@ function emayler_mail_render_main_page($generated = array(), $inline_error = '')
         <?php if (!empty($generated['password'])) : ?>
             <div class="notice notice-warning inline" style="margin-left: 0;">
                 <p><strong><?php echo esc_html__('Copy this password now', 'emayler-mail'); ?></strong></p>
-                <p><?php echo esc_html(sprintf(__('Mailbox %s was created. This generated password is shown only once. Copy it now and give it to the person who will use this mailbox.', 'emayler-mail'), isset($generated['address']) ? (string) $generated['address'] : '')); ?></p>
+                <p><?php
+                /* translators: %s: mailbox address. */
+                echo esc_html(sprintf(__('Mailbox %s was created. This generated password is shown only once. Copy it now and give it to the person who will use this mailbox.', 'emayler-mail'), isset($generated['address']) ? (string) $generated['address'] : '')); ?></p>
                 <p><code style="font-size: 16px;"><?php echo esc_html((string) $generated['password']); ?></code></p>
                 <p><?php echo esc_html__('This plugin does not store this password. The person signing in with it must choose their own password at first login, and mail clients refuse this password until that change is complete.', 'emayler-mail'); ?></p>
             </div>
         <?php endif; ?>
 
         <h2><?php echo esc_html__('1. Connect domain', 'emayler-mail'); ?></h2>
-        <p><?php echo esc_html(sprintf(__('Domain to connect: %s', 'emayler-mail'), $domain !== '' ? $domain : __('none configured', 'emayler-mail'))); ?></p>
+        <p><?php
+        /* translators: %s: domain name to connect, or a message saying none is configured. */
+        echo esc_html(sprintf(__('Domain to connect: %s', 'emayler-mail'), $domain !== '' ? $domain : __('none configured', 'emayler-mail'))); ?></p>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
             <?php wp_nonce_field('emayler_mail_connect'); ?>
             <input type="hidden" name="action" value="emayler_mail_connect" />
@@ -570,7 +588,9 @@ function emayler_mail_render_main_page($generated = array(), $inline_error = '')
         </form>
 
         <?php if ($resolution['error'] !== '') : ?>
-            <div class="notice notice-error inline" style="margin-left: 0;"><p><?php echo esc_html(sprintf(__('Could not load the connected domain from Emayler: %s', 'emayler-mail'), $resolution['error'])); ?></p></div>
+            <div class="notice notice-error inline" style="margin-left: 0;"><p><?php
+            /* translators: %s: error message. */
+            echo esc_html(sprintf(__('Could not load the connected domain from Emayler: %s', 'emayler-mail'), $resolution['error'])); ?></p></div>
         <?php elseif ($domain_id === '') : ?>
             <p><?php echo esc_html__('This domain is not connected in Emayler yet. Use Connect domain above, then publish the DNS records below.', 'emayler-mail'); ?></p>
         <?php endif; ?>
@@ -621,7 +641,9 @@ function emayler_mail_render_main_page($generated = array(), $inline_error = '')
                 </table>
             <?php endif; ?>
         <?php elseif ($dns_error !== '') : ?>
-            <div class="notice notice-error inline" style="margin-left: 0;"><p><?php echo esc_html(sprintf(__('Could not load DNS records from Emayler: %s', 'emayler-mail'), $dns_error)); ?></p></div>
+            <div class="notice notice-error inline" style="margin-left: 0;"><p><?php
+            /* translators: %s: error message. */
+            echo esc_html(sprintf(__('Could not load DNS records from Emayler: %s', 'emayler-mail'), $dns_error)); ?></p></div>
         <?php endif; ?>
 
         <h2><?php echo esc_html__('2. Create mailbox', 'emayler-mail'); ?></h2>
@@ -647,7 +669,9 @@ function emayler_mail_render_main_page($generated = array(), $inline_error = '')
 
         <h2><?php echo esc_html__('Mailboxes for this domain', 'emayler-mail'); ?></h2>
         <?php if ($mailboxes_error !== '') : ?>
-            <div class="notice notice-error inline" style="margin-left: 0;"><p><?php echo esc_html(sprintf(__('Could not load mailboxes from Emayler: %s', 'emayler-mail'), $mailboxes_error)); ?></p></div>
+            <div class="notice notice-error inline" style="margin-left: 0;"><p><?php
+            /* translators: %s: error message. */
+            echo esc_html(sprintf(__('Could not load mailboxes from Emayler: %s', 'emayler-mail'), $mailboxes_error)); ?></p></div>
         <?php elseif (is_array($mailboxes)) : ?>
             <?php $shown = 0; ?>
             <table class="widefat striped" style="max-width: 720px;">
